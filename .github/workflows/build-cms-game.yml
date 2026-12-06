@@ -1,0 +1,142 @@
+name: Build CMS game
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yoots-cms-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          python3 - <<'PY'
+          import base64, os, pathlib
+          if not all(os.environ.get(name) for name in ('KEYSTORE_BASE64', 'STORE_PASSWORD', 'KEY_PASSWORD', 'KEY_ALIAS')):
+              raise SystemExit('Android signing secrets are missing; see README.md')
+          key = pathlib.Path(os.environ['RUNNER_TEMP']) / 'yoots-release.p12'
+          key.write_bytes(base64.b64decode(os.environ['KEYSTORE_BASE64'], validate=True))
+          key.chmod(0o600)
+          def escape(value):
+              return value.replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '\\r')
+          properties = pathlib.Path('android/key.properties')
+          properties.write_text('\n'.join([
+              'storeFile=' + escape(str(key)),
+              'storePassword=' + escape(os.environ['STORE_PASSWORD']),
+              'keyPassword=' + escape(os.environ['KEY_PASSWORD']),
+              'keyAlias=' + escape(os.environ['KEY_ALIAS']),
+          ]) + '\n', encoding='ascii')
+          properties.chmod(0o600)
+          PY
+      - name: Build signed APK
+        run: flutter build apk --release --no-pub
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/signature.txt"
+          EXPECTED=$(tr -d '[:space:]:' < docs/release-certificate.sha256 | tr '[:upper:]' '[:lower:]')
+          ACTUAL=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signature.txt" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
+      - name: Build web game
+        run: flutter build web --release --web-renderer html --base-href / --pwa-strategy=none --no-web-resources-cdn --no-pub
+      - name: Package game
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            python3 tool/package_cms_release.py --revision "$GITHUB_SHA" --tag "$GITHUB_REF_NAME"
+          else
+            python3 tool/package_cms_release.py --revision "$GITHUB_SHA"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cms-game-bundle
+          path: build/releases/cms-game-bundle.zip
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yoots-android
+          path: |
+            build/releases/*.apk
+            build/releases/*.sha256
+            build/releases/release.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Remove signing material
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          for path in (pathlib.Path('android/key.properties'), pathlib.Path(os.environ['RUNNER_TEMP']) / 'yoots-release.p12'):
+              path.unlink(missing_ok=True)
+          PY
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cms-game-bundle
+          path: releases
+      - uses: actions/download-artifact@v4
+        with:
+          name: yoots-android
+          path: releases
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json isDraft > state.json; then
+            if python3 -c 'import json,sys;sys.exit(0 if json.load(open("state.json"))["isDraft"] else 1)'; then
+              gh release upload "$GITHUB_REF_NAME" releases/* --clobber
+            else
+              gh release download "$GITHUB_REF_NAME" --pattern release.json --dir existing
+              python3 - <<'PY'
+          import json
+          current = json.load(open('releases/release.json'))
+          published = json.load(open('existing/release.json'))
+          if any(current.get(k) != published.get(k) for k in ('version', 'buildNumber', 'commit', 'sha256')):
+              raise SystemExit('This version already contains another build. Increase the version.')
+          PY
+              exit 0
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" releases/* --verify-tag --draft \
+              --title "Yoots $GITHUB_REF_NAME" --notes '윷놀이 웹 게임과 Android 설치 파일입니다. CMS에는 cms-game-bundle.zip을 동기화하세요.'
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

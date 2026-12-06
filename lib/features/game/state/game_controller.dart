@@ -71,7 +71,7 @@ class GameController extends ChangeNotifier {
         _runComTurnIfNeeded();
     }
 
-    void movePiece(String pieceId) async {
+    Future<void> movePiece(String pieceId) async {
         if (_state.isGameOver || !_state.hasPendingMove || _state.isComThinking || _isResolvingMove) {
             return;
         }
@@ -149,7 +149,7 @@ class GameController extends ChangeNotifier {
         }).toList();
 
         final List<String> logs = _appendLog(
-            '${playerLabel(_state.currentTurn)} ${_pieceLabel(selected.id)} ${movingGroup.length}개 이동 (${steps}칸)',
+            '${playerLabel(_state.currentTurn)} ${_pieceLabel(selected.id)} ${movingGroup.length}개 이동 ($steps칸)',
         );
         if (captured) {
             logs.insert(0, '${playerLabel(_state.currentTurn)}이(가) 상대 말을 잡았습니다.');

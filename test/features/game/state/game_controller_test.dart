@@ -10,7 +10,7 @@ import 'package:yoots/features/game/state/game_controller.dart';
 
 void main() {
     group('GameController rules', () {
-        test('업기: 같은 칸의 같은 팀 말이 함께 이동한다', () {
+        test('업기: 같은 칸의 같은 팀 말이 함께 이동한다', () async {
             final controller = GameController(
                 mode: GameMode.userVsUser,
                 yutEngine: _FixedYutEngine([YutResult.do1]),
@@ -59,13 +59,13 @@ void main() {
             );
 
             controller.throwYut();
-            controller.movePiece('p1_1');
+            await controller.movePiece('p1_1');
 
             expect(_piece(controller, 'p1_1').nodeId, 4);
             expect(_piece(controller, 'p1_2').nodeId, 4);
         });
 
-        test('잡기: 상대 말을 잡으면 추가 턴을 얻는다', () {
+        test('잡기: 상대 말을 잡으면 추가 턴을 얻는다', () async {
             final controller = GameController(
                 mode: GameMode.userVsUser,
                 yutEngine: _FixedYutEngine([YutResult.do1]),
@@ -114,13 +114,13 @@ void main() {
             );
 
             controller.throwYut();
-            controller.movePiece('p1_1');
+            await controller.movePiece('p1_1');
 
             expect(_piece(controller, 'p2_1').nodeId, BoardDefinition.homeNodeId);
             expect(controller.state.currentTurn, PlayerSide.player1);
         });
 
-        test('윷/모: 이동 후 추가 턴을 얻는다', () {
+        test('윷/모: 이동 후 추가 턴을 얻는다', () async {
             final controller = GameController(
                 mode: GameMode.userVsUser,
                 yutEngine: _FixedYutEngine([YutResult.yut]),
@@ -128,7 +128,7 @@ void main() {
 
             controller.throwYut();
             final String selected = controller.state.movablePieceIds.first;
-            controller.movePiece(selected);
+            await controller.movePiece(selected);
 
             expect(controller.state.currentTurn, PlayerSide.player1);
         });
