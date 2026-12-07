@@ -114,10 +114,12 @@ jobs:
           path: releases
       - name: Publish release
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_REPO: ${{ vars.PUBLIC_RELEASE_REPOSITORY }}
         shell: bash
         run: |
+          test -n "$GH_TOKEN" && test -n "$GH_REPO"
+          gh api "repos/$GH_REPO" --jq '.private == false' | grep -qx true
           if gh release view "$GITHUB_REF_NAME" --json isDraft > state.json; then
             if python3 -c 'import json,sys;sys.exit(0 if json.load(open("state.json"))["isDraft"] else 1)'; then
               gh release upload "$GITHUB_REF_NAME" releases/* --clobber
@@ -133,7 +135,7 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$GITHUB_REF_NAME" releases/* --verify-tag --draft \
+            gh release create "$GITHUB_REF_NAME" releases/* --target main --draft \
               --title "Yoots $GITHUB_REF_NAME" --notes '윷놀이 웹 게임과 Android 설치 파일입니다. CMS에는 cms-game-bundle.zip을 동기화하세요.'
           fi
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

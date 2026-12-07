@@ -91,29 +91,35 @@ flutter test
 
 ## Repository
 
-GitHub: https://github.com/RealHogoo/-yoots
+개발 원본: https://github.com/RealHogoo/-yoots
+
+공개 배포판·APK·CMS 연결: https://github.com/jaemision-lab/yoots
 
 ## CMS 등록과 자동 배포
 
-js 홈페이지의 **게임 관리 → 게임 등록**에서 아래 항목을 입력합니다.
+js 홈페이지의 **게임 관리 → 링크 연결**, 또는 **개별 화면 → ＋ 게임**에
+`https://github.com/jaemision-lab/yoots`를 입력합니다. 게임 정보와 배포 파일을 자동으로 가져옵니다.
+게임 블록을 추가한 뒤 개별 화면을 저장합니다.
+
+상세 설정을 직접 조절할 때는 아래 값을 사용합니다.
 
 | 항목 | 값 |
 |---|---|
 | 게임 이름 | Yoots · 윷놀이 |
-| GitHub 저장소 주소 | `https://github.com/RealHogoo/-yoots` |
+| GitHub 저장소 주소 | `https://github.com/jaemision-lab/yoots` |
 | 가져올 빌드 | 정식 배포 · Releases |
 | 동기화할 자료 | 전체 · 웹 게임 / 설치 파일 / 설명 / README |
 | 새 빌드 자동 동기화 | 켜기 |
 
 공개 Releases를 읽으므로 CMS에 GitHub 토큰을 입력하지 않습니다.
 **홈페이지에 공개**를 켜고 **GitHub에서 동기화하고 저장**을 누릅니다.
-이후 **개별 화면 → 블록 추가 → 게임**에서 Yoots를 선택해 저장·게시합니다.
+이후 **개별 화면 → 블록 추가 → 게임**에 같은 저장소 주소를 입력해 저장·게시합니다.
 표시 순서는 **소개 → 웹 게임 → Android 설치 파일 다운로드 → README**입니다.
 
 main에 push하면 GitHub Actions가 테스트 후 웹 게임과 서명 APK를 빌드하고
 `cms-game-bundle` 산출물을 보관합니다. 정식 배포는 `pubspec.yaml`의 버전과 빌드 번호를
-함께 올린 후 같은 버전의 태그를 push합니다. 예를 들어 `0.1.2+3`의 태그는 `v0.1.2`입니다.
-태그 빌드가 성공하면 Releases에 아래 파일을 공개하고 CMS가 통상5분 이내 확인합니다.
+함께 올린 후 같은 버전의 태그를 push합니다. 예를 들어 `0.1.3+4`의 태그는 `v0.1.3`입니다.
+태그 빌드가 성공하면 `jaemision-lab/yoots` Releases에 아래 파일을 공개하고 CMS가 통상5분 이내 확인합니다.
 
 - `cms-game-bundle.zip`: 소개·웹 게임·서명 APK·README를 포함하는 CMS 동기화 묶음
 - `Yoots-<버전>+<빌드 번호>.apk`: Android 설치 파일
@@ -130,6 +136,10 @@ Android 배포는 전용 키로 서명합니다. 저장소의 Actions secrets에
 `ANDROID_KEY_ALIAS`를 설정합니다. 인증서 SHA-256은 `docs/release-certificate.sha256`으로
 확인하며 CI가 APK 서명과 일치하는지 검증합니다. 키와 비밀번호는 Git에 올리지 않습니다.
 키를 바꾸면 기존 설치본을 같은 서명으로 갱신할 수 없으므로 배포 키를 보관해야 합니다.
+
+공개 배포 대상은 Actions variable `PUBLIC_RELEASE_REPOSITORY=jaemision-lab/yoots`로 설정합니다.
+Actions secret `PUBLIC_RELEASE_TOKEN`에는 해당 공개 배포 저장소의 Releases에 게시할 인증을
+저장합니다. CMS에는 이 인증을 넣지 않습니다. 정식 배포 파일은 공개 배포 저장소에 게시합니다.
 
 로컬 Android 빌드에는 `android/key.properties`의 `storeFile`, `storePassword`,
 `keyAlias`, `keyPassword`가 필요합니다. 이 파일과 키 저장소는 Git에서 제외합니다.
