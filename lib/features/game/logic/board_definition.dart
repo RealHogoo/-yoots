@@ -2,11 +2,11 @@ import '../../../core/models/board_node.dart';
 
 class BoardDefinition {
     static const int homeNodeId = -1;
-    static const int finishNodeId = 0;
+    static const int finishNodeId = -2;
     static const int startNodeId = 1;
 
     static const List<BoardNode> nodes = [
-        BoardNode(id: 0, x: 0.10, y: 0.85, nextNodeId: 1),
+        BoardNode(id: 0, x: 0.10, y: 0.85, nextNodeId: null),
         BoardNode(id: 1, x: 0.25, y: 0.85, nextNodeId: 2),
         BoardNode(id: 2, x: 0.40, y: 0.85, nextNodeId: 3),
         BoardNode(id: 3, x: 0.55, y: 0.85, nextNodeId: 4),
@@ -32,7 +32,7 @@ class BoardDefinition {
         BoardNode(id: 16, x: 0.10, y: 0.25, nextNodeId: 17),
         BoardNode(id: 17, x: 0.10, y: 0.40, nextNodeId: 18),
         BoardNode(id: 18, x: 0.10, y: 0.55, nextNodeId: 19),
-        BoardNode(id: 19, x: 0.10, y: 0.70, nextNodeId: null),
+        BoardNode(id: 19, x: 0.10, y: 0.70, nextNodeId: 0),
         BoardNode(id: 20, x: 0.75, y: 0.75, nextNodeId: 21),
         BoardNode(id: 21, x: 0.63, y: 0.63, nextNodeId: 22),
         BoardNode(
@@ -41,19 +41,25 @@ class BoardDefinition {
             y: 0.50,
             nextNodeId: 23,
             shortcutNodeId: 31,
-            directionRoute: [31, 30, finishNodeId],
+            directionRoute: [31, 30, 0],
         ),
         BoardNode(id: 23, x: 0.37, y: 0.37, nextNodeId: 24),
         BoardNode(id: 24, x: 0.25, y: 0.25, nextNodeId: 15),
-        BoardNode(id: 25, x: 0.75, y: 0.25, nextNodeId: 26),
-        BoardNode(id: 26, x: 0.63, y: 0.37, nextNodeId: 22),
-        BoardNode(id: 30, x: 0.25, y: 0.75, nextNodeId: 31),
+        BoardNode(
+            id: 25, x: 0.75, y: 0.25, nextNodeId: 26,
+            directionRoute: [26, 22, 31, 30, 0],
+        ),
+        BoardNode(
+            id: 26, x: 0.63, y: 0.37, nextNodeId: 22,
+            directionRoute: [22, 31, 30, 0],
+        ),
+        BoardNode(id: 30, x: 0.25, y: 0.75, nextNodeId: 0),
         BoardNode(
             id: 31,
             x: 0.37,
             y: 0.63,
             nextNodeId: 22,
-            directionRoute: [30, finishNodeId],
+            directionRoute: [30, 0],
         ),
     ];
 
@@ -84,7 +90,7 @@ class BoardDefinition {
         required int steps,
         bool useShortcut = true,
     }) {
-        if (steps <= 0) {
+        if (steps <= 0 || startNodeId == finishNodeId) {
             return const [];
         }
 
@@ -174,6 +180,8 @@ class BoardDefinition {
         }
 
         switch (nodeId) {
+            case 0:
+                return 24;
             case 20:
                 return 6;
             case 21:

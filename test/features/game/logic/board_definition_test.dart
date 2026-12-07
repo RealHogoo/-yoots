@@ -3,6 +3,24 @@ import 'package:yoots/features/game/logic/board_definition.dart';
 
 void main() {
     group('BoardDefinition.advance', () {
+        test('지름길 후반부는 도착점 방향으로 이어진다', () {
+            expect(BoardDefinition.advancePath(startNodeId: 25, steps: 5), [26, 22, 31, 30, 0]);
+            expect(BoardDefinition.advancePath(startNodeId: 26, steps: 4), [22, 31, 30, 0]);
+            expect(BoardDefinition.advancePath(startNodeId: 30, steps: 3), [0, BoardDefinition.finishNodeId]);
+            expect(BoardDefinition.advancePath(startNodeId: 10, steps: 6), [25, 26, 22, 31, 30, 0]);
+        });
+
+        test('0번 칸에 도착한 뒤 추가 이동해야 완주한다', () {
+            expect(BoardDefinition.advancePath(startNodeId: 30, steps: 1), [0]);
+            expect(BoardDefinition.advancePath(startNodeId: 19, steps: 1), [0]);
+            expect(BoardDefinition.advancePath(startNodeId: 0, steps: 1), [BoardDefinition.finishNodeId]);
+            expect(BoardDefinition.advancePath(startNodeId: 22, steps: 4), [31, 30, 0, BoardDefinition.finishNodeId]);
+        });
+
+        test('도착한 말은 다시 출발하지 않는다', () {
+            expect(BoardDefinition.advancePath(startNodeId: BoardDefinition.finishNodeId, steps: 3), isEmpty);
+        });
+
         test('홈에서 도/개/걸/윷/모는 1~5 노드로 이동한다', () {
             expect(
                 BoardDefinition.advance(startNodeId: BoardDefinition.homeNodeId, steps: 1),
@@ -81,7 +99,7 @@ void main() {
             expect(BoardDefinition.advance(startNodeId: 31, steps: 1), 30);
         });
 
-        test('마지막 노드 이후에는 finish로 이동한다', () {
+        test('마지막 바깥 칸에서는 0번 칸에 도착한다', () {
             final int target = BoardDefinition.advance(
                 startNodeId: 19,
                 steps: 1,

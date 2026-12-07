@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/models/game_mode.dart';
+import '../../core/models/player_side.dart';
 import '../../features/game/state/game_controller.dart';
 import 'home_screen.dart';
 import 'result_screen.dart';
@@ -106,7 +107,7 @@ class _GameScreenState extends State<GameScreen> {
                             final state = _controller.state;
                             return LayoutBuilder(
                                 builder: (context, constraints) {
-                                    final bool isWide = constraints.maxWidth >= 920;
+                                    final bool isWide = constraints.maxWidth >= 920 && constraints.maxHeight >= 600;
 
                                     if (!isWide) {
                                         final double boardSize = math.min(constraints.maxWidth, 420);
@@ -199,13 +200,22 @@ class _GameScreenState extends State<GameScreen> {
         final String throwLabel = state.lastThrow?.label ?? '-';
         final String winnerLabel = state.winner == null ? '-' : _controller.playerLabel(state.winner!);
 
+        final MaterialColor turnColor = state.currentTurn == PlayerSide.player1 ? Colors.red : Colors.blue;
         return Card(
+            color: turnColor.shade50,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: turnColor.shade700, width: 2),
+            ),
             child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        Text('현재 턴: $turnLabel'),
+                        Text(
+                            '현재 턴: $turnLabel · ${state.currentTurn == PlayerSide.player1 ? '빨강' : '파랑'}',
+                            style: TextStyle(color: turnColor.shade900, fontWeight: FontWeight.bold, fontSize: 18),
+                        ),
                         const SizedBox(height: 4),
                         Text('던진 결과: $throwLabel'),
                         const SizedBox(height: 4),
@@ -221,16 +231,21 @@ class _GameScreenState extends State<GameScreen> {
     Widget _buildBottomActions(BuildContext context) {
         final state = _controller.state;
         final bool throwEnabled = !state.isGameOver && !state.hasPendingMove && !state.isComThinking;
-        final bool canHumanMove = !state.isGameOver &&
+        final bool canHumanMove = !_controller.isResolvingMove && !state.isGameOver &&
             state.hasPendingMove &&
             !state.isComThinking &&
             !(_controller.isCurrentTurnCom);
 
+        final MaterialColor turnColor = state.currentTurn == PlayerSide.player1 ? Colors.red : Colors.blue;
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
                 ElevatedButton(
                     onPressed: throwEnabled && !_controller.isCurrentTurnCom ? _controller.throwYut : null,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: turnColor.shade700,
+                        foregroundColor: Colors.white,
+                    ),
                     child: Text(_controller.isCurrentTurnCom ? 'COM 턴 대기 중' : '윷 던지기'),
                 ),
                 const SizedBox(height: 8),
@@ -241,6 +256,10 @@ class _GameScreenState extends State<GameScreen> {
                         for (final pieceId in state.movablePieceIds)
                             OutlinedButton(
                                 onPressed: canHumanMove ? () => _controller.movePiece(pieceId) : null,
+                                style: OutlinedButton.styleFrom(
+                                    foregroundColor: turnColor.shade800,
+                                    side: BorderSide(color: turnColor.shade700),
+                                ),
                                 child: Text(_pieceLabel(pieceId)),
                             ),
                     ],

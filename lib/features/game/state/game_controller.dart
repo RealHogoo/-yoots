@@ -22,6 +22,19 @@ class GameController extends ChangeNotifier {
     final YutEngine _yutEngine;
     late GameState _state;
     bool _isResolvingMove = false;
+    bool _isDisposed = false;
+    int _session = 0;
+    Timer? _comTimer;
+
+    bool get isResolvingMove => _isResolvingMove;
+
+    @override
+    void dispose() {
+        _isDisposed = true;
+        _session += 1;
+        _comTimer?.cancel();
+        super.dispose();
+    }
 
     GameState get state => _state;
 
@@ -37,12 +50,19 @@ class GameController extends ChangeNotifier {
     }
 
     void restart() {
+        if (_isDisposed) {
+            return;
+        }
+        _session += 1;
+        _comTimer?.cancel();
+        _comTimer = null;
+        _isResolvingMove = false;
         _state = _createInitialState(_state.mode);
         notifyListeners();
     }
 
     void throwYut() {
-        if (_state.isGameOver || _state.hasPendingMove || _state.isComThinking || _isResolvingMove) {
+        if (_isDisposed || _state.isGameOver || _state.hasPendingMove || _state.isComThinking || _isResolvingMove) {
             return;
         }
 
@@ -72,7 +92,7 @@ class GameController extends ChangeNotifier {
     }
 
     Future<void> movePiece(String pieceId) async {
-        if (_state.isGameOver || !_state.hasPendingMove || _state.isComThinking || _isResolvingMove) {
+        if (_isDisposed || _state.isGameOver || !_state.hasPendingMove || _state.isComThinking || _isResolvingMove) {
             return;
         }
         if (!_state.movablePieceIds.contains(pieceId)) {
@@ -95,6 +115,7 @@ class GameController extends ChangeNotifier {
             steps: steps,
         );
 
+        final int session = _session;
         _isResolvingMove = true;
         List<GamePiece> animatedPieces = _state.pieces;
         for (final stepNode in path) {
@@ -114,6 +135,9 @@ class GameController extends ChangeNotifier {
             );
             notifyListeners();
             await Future<void>.delayed(const Duration(milliseconds: 170));
+            if (_isDisposed || session != _session) {
+                return;
+            }
         }
 
         final int targetNode = path.isEmpty ? selected.nodeId : path.last;
@@ -199,41 +223,37 @@ class GameController extends ChangeNotifier {
     }
 
     void _runComTurnIfNeeded() {
-        if (!isCurrentTurnCom || _state.isGameOver || _state.isComThinking || _isResolvingMove) {
+        if (_isDisposed || !isCurrentTurnCom || _state.isGameOver ||
+            _state.isComThinking || _isResolvingMove || _comTimer != null) {
             return;
         }
 
+        final int session = _session;
+        final bool shouldMove = _state.hasPendingMove;
         _state = _state.copyWith(
             isComThinking: true,
-            guideMessage: 'COM이 생각 중...',
+            guideMessage: shouldMove ? 'COM이 말을 고르는 중...' : 'COM이 생각 중...',
         );
         notifyListeners();
+        if (_isDisposed || session != _session) {
+            return;
+        }
 
-        Future<void>.delayed(const Duration(milliseconds: 600), () {
-            if (_state.isGameOver || !isCurrentTurnCom) {
-                _state = _state.copyWith(isComThinking: false);
-                notifyListeners();
+        _comTimer = Timer(Duration(milliseconds: shouldMove ? 500 : 600), () {
+            _comTimer = null;
+            if (_isDisposed || session != _session || _state.isGameOver || !isCurrentTurnCom) {
                 return;
             }
 
             _state = _state.copyWith(isComThinking: false);
-            notifyListeners();
-
-            throwYut();
-
-            if (!_state.hasPendingMove || _state.isGameOver || !isCurrentTurnCom) {
-                return;
-            }
-
-            Future<void>.delayed(const Duration(milliseconds: 500), () {
-                if (_state.isGameOver || !isCurrentTurnCom || !_state.hasPendingMove) {
-                    return;
-                }
+            if (shouldMove) {
                 final String? pieceId = _chooseComPieceId();
                 if (pieceId != null) {
-                    movePiece(pieceId);
+                    unawaited(movePiece(pieceId));
                 }
-            });
+            } else {
+                throwYut();
+            }
         });
     }
 
